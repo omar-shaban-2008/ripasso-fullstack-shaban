@@ -24,3 +24,32 @@ def lista_prodotti():
     cur.close(); conn.close()
     prodotti = [riga_to_dict(r) for r in righe]
     return jsonify(prodotti), 200
+# dettaglio: parametro nell'URL
+@app.get("/api/prodotti/<int:id>")
+def dettaglio(id):
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute("SELECT id, nome, prezzo, "
+                "prezzo * 1.22 AS prezzo_ivato "
+                "FROM prodotti WHERE id = %s", (id,))
+    r = cur.fetchone()
+    cur.close(); conn.close()
+    if r is None:
+        return jsonify({"errore": "non trovato"}), 404
+    return jsonify(riga_to_dict(r)), 200
+
+# nuovo ordine: i dati arrivano nel BODY
+@app.post("/api/ordini")
+def crea_ordine():
+    dati = request.get_json()
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute("INSERT INTO ordini (cliente, totale) "
+                "VALUES (%s, %s)",
+                (dati["cliente"], dati["totale"]))
+    nuovo_id = cur.lastrowid
+    for pid in dati["prodotti"]:
+        cur.execute("INSERT INTO righe_ordine "
+                    "(ordine_id, prodotto_id) VALUES (%s, %s)",
+                    (nuovo_id, pid))
+    conn.commit()
+    cur.close(); conn.close()
+    return jsonify({"id": nuovo_id}), 201
